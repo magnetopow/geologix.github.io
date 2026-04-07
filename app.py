@@ -16,6 +16,7 @@ import pydeck as pdk
 import plotly.graph_objects as go
 from datetime import datetime
 from streamlit_autorefresh import st_autorefresh
+import streamlit.components.v1 as components
 
 # ══════════════════════════════════════════════════════════════════
 # KONFIGURASI
@@ -288,17 +289,59 @@ if not df.empty:
 
 
 # ══════════════════════════════════════════════════════════════════
-# HEADER
+# HEADER WITH REAL-TIME CLOCK
 # ══════════════════════════════════════════════════════════════════
-st.markdown(f"""
+components.html("""
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+    body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+    .dashboard-header {
+        background: linear-gradient(135deg, #0d1b2a 0%, #1b2838 50%, #0d1b2a 100%);
+        border: 1px solid rgba(0, 255, 200, 0.08); border-radius: 16px;
+        padding: 24px 36px; display: flex; align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 4px 30px rgba(0, 255, 200, 0.04);
+        font-family: 'Inter', sans-serif;
+    }
+    .header-title { font-size: 26px; font-weight: 700; color: #e0e6ed; }
+    .header-title span {
+        background: linear-gradient(90deg, #00ffc8, #00b4d8);
+        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .header-subtitle { font-size: 13px; color: #6b7b8d; margin-top: 2px; }
+    .header-badge {
+        background: rgba(0,255,200,0.08); border: 1px solid rgba(0,255,200,0.2);
+        color: #00ffc8; padding: 6px 16px; border-radius: 20px; font-size: 12px;
+        white-space: nowrap;
+    }
+    .pulse { animation: pulse-glow 2s ease-in-out infinite; }
+    @keyframes pulse-glow { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+</style>
 <div class="dashboard-header">
     <div>
         <div class="header-title">🌐 <span>GeoLogix</span> — Survei & Pelacakan Berkas Terintegrasi</div>
         <div class="header-subtitle">Dashboard Real-time · Data dari Google Sheets · Auto-refresh 30 detik</div>
     </div>
-    <div class="header-badge">🟢 LIVE — {datetime.now().strftime("%d %b %Y, %H:%M WIB")}</div>
+    <div class="header-badge"><span class="pulse">🟢</span> LIVE — <span id="live-clock">loading...</span></div>
 </div>
-""", unsafe_allow_html=True)
+<script>
+function updateClock() {
+    const now = new Date();
+    const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+    const wib = new Date(utc + (7 * 3600000));
+    const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    const dd = String(wib.getDate()).padStart(2, '0');
+    const mon = months[wib.getMonth()];
+    const yyyy = wib.getFullYear();
+    const hh = String(wib.getHours()).padStart(2, '0');
+    const mm = String(wib.getMinutes()).padStart(2, '0');
+    const ss = String(wib.getSeconds()).padStart(2, '0');
+    document.getElementById('live-clock').textContent = dd + ' ' + mon + ' ' + yyyy + ', ' + hh + ':' + mm + ':' + ss + ' WIB';
+}
+updateClock();
+setInterval(updateClock, 1000);
+</script>
+""", height=90)
 
 
 # ══════════════════════════════════════════════════════════════════
