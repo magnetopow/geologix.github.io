@@ -38,12 +38,33 @@ SPREADSHEET_ID = "17GgeUhe7wGMVnNEyymhBZhdnJU8ptcmKuwd04mb7b1Q"
 CSV_URL = f"https://docs.google.com/spreadsheets/d/{SPREADSHEET_ID}/export?format=csv&gid=0"
 
 COL_NAMES = [
-    'no_urut', 'no_berkas', 'di_302', 'nama_pemohon', 'jenis_kegiatan',
-    'desa', 'kecamatan', 'tgl_masuk', 'petugas_entri',
-    'pelaksana_st', 'petugas_admin', 'petugas_ukur', 'petugas_lapangan',
-    'petugas_pemetaan', 'pelaksana_sitata', 'korsub', 'kasi_sp',
-    'posisi_berkas', 'di_307', 'tgl_di_307', 'seksi_loket',
-    'petugas_penerima', 'keterangan',
+    'no_urut',          # A
+    'no_berkas',        # B
+    'di_302',           # C
+    'nama_pemohon',     # D
+    'jenis_kegiatan',   # E
+    'desa',             # F
+    'kecamatan',        # G
+    'tgl_masuk',        # H - Loket Pendaftaran (ADMINISTRASI)
+    'pelaksana_st',     # I - Pelaksana (buat ST)
+    'tgl_st',           # J - Tanggal ST
+    'petugas_ukur',     # K - Petugas Ukur (PEKERJAAN LAPANGAN)
+    'tgl_ukur',         # L - Tanggal Ukur
+    'petugas_pemetaan', # M - Petugas Pemetaan (PENGOLAHAN DATA)
+    'tgl_pemetaan',     # N - Tanggal Pemetaan
+    'pelaksana_su',     # O - Pelaksana (buat SU)
+    'tgl_su',           # P - Tanggal SU
+    'pelaksana_sitata', # Q - Pelaksana sitata PBT/SU
+    'tgl_sitata',       # R - Tanggal sitata
+    'korsub',           # S - Korsub 1 dan 2
+    'tgl_korsub',       # T - Tanggal Korsub
+    'kasi_sp',          # U - Kasi SP
+    'posisi_berkas',    # V - REAL TIME / POSISI BERKAS
+    'di_307',           # W - DI 307
+    'tgl_di_307',       # X - Tanggal DI 307
+    'seksi_loket',      # Y - Seksi 2 / Loket
+    'petugas_penerima', # Z - Petugas Penerima
+    'keterangan',       # AA - Keterangan
 ]
 
 STAGE_LIST = [
@@ -256,13 +277,15 @@ def determine_status(row):
     # Infer from which stage columns are filled (check latest first)
     if str(row.get('korsub', '')).strip() or str(row.get('kasi_sp', '')).strip():
         return 'Validasi & TTE'
-    if str(row.get('petugas_pemetaan', '')).strip() or str(row.get('pelaksana_sitata', '')).strip():
+    if str(row.get('pelaksana_sitata', '')).strip() or str(row.get('pelaksana_su', '')).strip():
         return 'Pengolahan Data'
-    if str(row.get('petugas_ukur', '')).strip() or str(row.get('petugas_lapangan', '')).strip():
+    if str(row.get('petugas_pemetaan', '')).strip():
+        return 'Pengolahan Data'
+    if str(row.get('petugas_ukur', '')).strip():
         return 'Pek. Lapangan'
-    if str(row.get('pelaksana_st', '')).strip() or str(row.get('petugas_admin', '')).strip():
+    if str(row.get('pelaksana_st', '')).strip():
         return 'Administrasi'
-    if str(row.get('tgl_masuk', '')).strip() or str(row.get('petugas_entri', '')).strip():
+    if str(row.get('tgl_masuk', '')).strip():
         return 'Entri Data'
     return 'Belum Diproses'
 
@@ -505,9 +528,169 @@ with col_left:
     st.markdown('</div>', unsafe_allow_html=True)
 
 
-# ─── KOLOM TENGAH: PIPELINE & TABEL ─────────────────────────────
+# ─── KOLOM TENGAH: POSISI BERKAS REALTIME + PIPELINE & TABEL ────
 with col_center:
-    # === Pipeline Stage Cards (using st.columns for proper rendering) ===
+    # === 🆕 POSISI BERKAS REAL-TIME (Prominently displayed) ===
+    import re as _re
+    now_str = datetime.now().strftime('%d %b %Y, %H:%M:%S WIB')
+
+    def is_valid_name(name):
+        name = str(name).strip()
+        if not name or len(name) < 3:
+            return False
+        if _re.search(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}', name):
+            return False
+        if name.isdigit():
+            return False
+        return True
+
+    st.markdown(f"""
+    <div style="
+        background: linear-gradient(135deg, #0d1b2a 0%, #0a1628 60%, #0d1b2a 100%);
+        border: 1px solid rgba(0,255,200,0.18);
+        border-radius: 18px;
+        padding: 22px 24px 18px 24px;
+        margin-bottom: 18px;
+        box-shadow: 0 0 40px rgba(0,255,200,0.07);
+    ">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+        <div>
+          <div style="font-size:20px; font-weight:800; color:#e0e6ed; letter-spacing:1px;">
+            📋 POSISI BERKAS
+          </div>
+          <div style="font-size:11px; color:#00ffc8; margin-top:3px; font-weight:600; letter-spacing:2px;">
+            ⚡ REAL TIME — {now_str}
+          </div>
+        </div>
+        <div style="background:rgba(0,255,200,0.1); border:1px solid rgba(0,255,200,0.3);
+                    border-radius:12px; padding:8px 18px; font-size:13px; color:#00ffc8; font-weight:700;">
+          {len(df[df['posisi_berkas'].str.strip() != '']) if not df.empty else 0} Berkas Aktif
+        </div>
+      </div>
+    """, unsafe_allow_html=True)
+
+    if not df.empty:
+        import re as _re
+
+        def is_valid_name(name):
+            name = str(name).strip()
+            if not name or len(name) < 3:
+                return False
+            if _re.search(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}', name):
+                return False
+            if name.isdigit():
+                return False
+            return True
+
+        df_ukur = df[df['petugas_ukur'].apply(is_valid_name)].copy()
+
+        if not df_ukur.empty:
+            # Normalize posisi_berkas — empty → "Tidak Ada Posisi"
+            df_ukur['posisi_label'] = df_ukur['posisi_berkas'].apply(
+                lambda x: str(x).strip().upper() if str(x).strip() else 'TIDAK ADA POSISI'
+            )
+
+            # Get unique posisi values and assign colors
+            all_posisi = df_ukur['posisi_label'].unique().tolist()
+            posisi_color_map = {
+                'SELESAI': '#10b981',
+                'KASI': '#10b981',
+                'KORSUB 1': '#ef4444',
+                'KORSUB': '#ef4444',
+                'PETUGAS UKUR': '#f59e0b',
+                'PETUGAS PEMETAAN': '#f97316',
+                'ADMINISTRASI': '#8b5cf6',
+                'ENTRI DATA': '#3b82f6',
+                'TIDAK ADA POSISI': '#374151',
+            }
+            default_colors = ['#6366f1','#14b8a6','#84cc16','#ec4899','#a78bfa','#fb923c','#38bdf8']
+            for i, p in enumerate([x for x in all_posisi if x not in posisi_color_map]):
+                posisi_color_map[p] = default_colors[i % len(default_colors)]
+
+            # Build pivot: petugas_ukur × posisi_label
+            pivot = df_ukur.groupby(['petugas_ukur', 'posisi_label']).size().unstack(fill_value=0)
+            petugas_names = pivot.index.tolist()
+            # Shorten names for x-axis: use first name only if > 15 chars
+            short_names = [n.split()[0] + ' ' + n.split()[-1] if len(n) > 16 and len(n.split()) > 1 else n
+                           for n in petugas_names]
+            total_per_petugas = pivot.sum(axis=1).tolist()
+
+            fig_posisi = go.Figure()
+            for posisi in pivot.columns:
+                clr = posisi_color_map.get(posisi.upper(), '#6b7b8d')
+                fig_posisi.add_trace(go.Bar(
+                    x=short_names,
+                    y=pivot[posisi].tolist(),
+                    name=posisi.title(),
+                    marker=dict(color=clr, line=dict(width=0), cornerradius=4),
+                    text=[v if v > 0 else '' for v in pivot[posisi].tolist()],
+                    textposition='inside',
+                    textfont=dict(size=10, color='#ffffff', family='Inter'),
+                    hovertemplate=(
+                        '<b>%{x}</b><br>'
+                        f'Posisi: {posisi.title()}<br>'
+                        'Jumlah: %{y} berkas<extra></extra>'
+                    ),
+                ))
+
+            # Add total annotation on top of each bar
+            posisi_layout = {**PLOTLY_LAYOUT, 'margin': dict(l=10, r=10, t=50, b=10)}
+            fig_posisi.update_layout(
+                **posisi_layout,
+                barmode='stack',
+                height=340,
+                xaxis=dict(
+                    showgrid=False, zeroline=False,
+                    tickfont=dict(size=9, color='#8899aa'),
+                    tickangle=-15,
+                ),
+                yaxis=dict(
+                    showgrid=True, gridcolor='rgba(255,255,255,0.05)',
+                    zeroline=False,
+                    title=dict(text='Jumlah Berkas', font=dict(size=10, color='#6b7b8d')),
+                ),
+                legend=dict(
+                    orientation='h', yanchor='bottom', y=1.02,
+                    xanchor='left', x=0,
+                    font=dict(size=9, color='#8899aa'),
+                    bgcolor='rgba(0,0,0,0)',
+                ),
+            )
+            # Add total labels on top
+            for i, (name, total) in enumerate(zip(short_names, total_per_petugas)):
+                fig_posisi.add_annotation(
+                    x=name, y=total,
+                    text=f'<b>{total}</b>',
+                    showarrow=False,
+                    yshift=8,
+                    font=dict(size=12, color='#00ffc8', family='Inter'),
+                )
+
+            st.plotly_chart(fig_posisi, use_container_width=True, config={"displayModeBar": False})
+
+            # Summary: per-posisi badge menggunakan st.columns agar tidak jadi raw HTML
+            posisi_list = sorted(pivot.columns)
+            badge_cols = st.columns(len(posisi_list)) if posisi_list else []
+            for idx, posisi in enumerate(posisi_list):
+                clr = posisi_color_map.get(posisi.upper(), '#6b7b8d')
+                total_p = int(pivot[posisi].sum())
+                with badge_cols[idx]:
+                    st.markdown(
+                        f'<div style="background:{clr}18;border:1px solid {clr}40;border-radius:8px;'
+                        f'padding:5px 8px;font-size:10px;color:{clr};font-weight:600;text-align:center;">'
+                        f'{posisi.title()}<br><span style="font-size:16px;color:#e0e6ed;">{total_p}</span></div>',
+                        unsafe_allow_html=True
+                    )
+
+        else:
+            st.info('Tidak ada data petugas ukur.')
+    else:
+        st.info('Memuat data...')
+
+    st.markdown('</div>', unsafe_allow_html=True)  # end posisi berkas card
+
+
+    # === Pipeline Stage Cards ===
     st.markdown('<div class="dark-card"><div class="dark-card-title">🔄 Alur Perjalanan Berkas</div>', unsafe_allow_html=True)
     status_counts = df['status'].value_counts().to_dict() if not df.empty else {}
     pipe_cols = st.columns(len(STAGE_LIST))
@@ -690,29 +873,46 @@ with col_right:
     st.markdown('<div class="dark-card"><div class="dark-card-title">👥 Beban Kerja Petugas</div>', unsafe_allow_html=True)
     if not df.empty:
         import re
-        # Collect all personnel assignments
-        petugas_data = []
-        
-        def is_valid_petugas(name):
-            name = str(name).strip()
-            if not name or len(name) < 3:
+        import pandas as pd
+
+        # Nilai yang jelas bukan nama orang
+        BUKAN_NAMA = {'orang lama', 'selawati', 'korsub 1', 'korsub 2', 'korsub 1 dan 2',
+                      'kasi sp', 'selesai', 'petugas ukur', 'kasi', 'real time', 'korsub',
+                      'seksi 2 (selesai)', 'seksi loket', '-', 'nan', '', 'none'}
+
+        def is_nama_orang(val):
+            name = str(val).strip()
+            if not name or name.lower() in BUKAN_NAMA:
                 return False
-            # Check if it looks like a date (e.g., "07/04/2026", "07-04-2026")
-            if re.search(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}', name):
+            if len(name) < 3:
                 return False
-            if name.isdigit():
+            # Tolak jika mengandung angka tanggal (dd/mm/yyyy atau dd-mm-yyyy)
+            if re.search(r'\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}', name):
+                return False
+            # Tolak jika semua angka
+            if re.match(r'^[\d\s]+$', name):
+                return False
+            # Tolak jika seperti nomor berkas (misal: 2261-2262/2026)
+            if re.match(r'^[\d/\-]+$', name):
                 return False
             return True
 
+        # Kolom petugas yang hanya berisi nama orang (bukan tanggal)
+        KOLOM_PETUGAS = {
+            'pelaksana_st':     'Administrasi',
+            'petugas_ukur':     'Pek. Lapangan',
+            'petugas_pemetaan': 'Pengolahan Data',
+            'pelaksana_su':     'Pengolahan Data',
+            'pelaksana_sitata': 'Validasi & TTE',
+            'korsub':           'Validasi & TTE',
+        }
+
+        petugas_data = []
         for _, row in df.iterrows():
-            if is_valid_petugas(row.get('pelaksana_st')):
-                petugas_data.append({'Petugas': str(row['pelaksana_st']).strip(), 'Tahap': 'Administrasi'})
-            if is_valid_petugas(row.get('petugas_admin')):
-                petugas_data.append({'Petugas': str(row['petugas_admin']).strip(), 'Tahap': 'Administrasi'})
-            if is_valid_petugas(row.get('petugas_ukur')):
-                petugas_data.append({'Petugas': str(row['petugas_ukur']).strip(), 'Tahap': 'Pek. Lapangan'})
-            if is_valid_petugas(row.get('petugas_pemetaan')):
-                petugas_data.append({'Petugas': str(row['petugas_pemetaan']).strip(), 'Tahap': 'Pengolahan Data'})
+            for col, tahap in KOLOM_PETUGAS.items():
+                val = row.get(col, '')
+                if is_nama_orang(val):
+                    petugas_data.append({'Petugas': str(val).strip(), 'Tahap': tahap})
 
         if petugas_data:
             df_petugas = pd.DataFrame(petugas_data)
