@@ -689,16 +689,29 @@ with col_right:
     # === Bar Chart: Beban Kerja per Petugas ===
     st.markdown('<div class="dark-card"><div class="dark-card-title">👥 Beban Kerja Petugas</div>', unsafe_allow_html=True)
     if not df.empty:
+        import re
         # Collect all personnel assignments
         petugas_data = []
+        
+        def is_valid_petugas(name):
+            name = str(name).strip()
+            if not name or len(name) < 3:
+                return False
+            # Check if it looks like a date (e.g., "07/04/2026", "07-04-2026")
+            if re.search(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}', name):
+                return False
+            if name.isdigit():
+                return False
+            return True
+
         for _, row in df.iterrows():
-            if str(row.get('pelaksana_st', '')).strip():
+            if is_valid_petugas(row.get('pelaksana_st')):
                 petugas_data.append({'Petugas': str(row['pelaksana_st']).strip(), 'Tahap': 'Administrasi'})
-            if str(row.get('petugas_admin', '')).strip():
+            if is_valid_petugas(row.get('petugas_admin')):
                 petugas_data.append({'Petugas': str(row['petugas_admin']).strip(), 'Tahap': 'Administrasi'})
-            if str(row.get('petugas_ukur', '')).strip():
+            if is_valid_petugas(row.get('petugas_ukur')):
                 petugas_data.append({'Petugas': str(row['petugas_ukur']).strip(), 'Tahap': 'Pek. Lapangan'})
-            if str(row.get('petugas_pemetaan', '')).strip():
+            if is_valid_petugas(row.get('petugas_pemetaan')):
                 petugas_data.append({'Petugas': str(row['petugas_pemetaan']).strip(), 'Tahap': 'Pengolahan Data'})
 
         if petugas_data:
